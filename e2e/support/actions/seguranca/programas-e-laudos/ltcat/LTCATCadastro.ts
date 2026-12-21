@@ -113,6 +113,9 @@ export class LtcatCadastroPage {
   async abrir(idkey?: string | number) {
     await this.page.goto(idkey ? `${URLS.ltcatCadastro}?idkey=${idkey}` : URLS.ltcatCadastro)
     await this.titulo.waitFor({ state: "visible" })
+    // os nomes Região/Unidade/Setor vêm da hierarquia do ambiente (dados_usuario_ivy); se alguém apagar os títulos
+    // lá, o cabeçalho mostra "*" e "undefined" e nenhum teste acha a Região (visto em 2026-10-29)
+    await expect(this.regiao, "títulos da hierarquia vazios no ambiente: o cabeçalho não mostra 'Região *'").toHaveCount(1)
   }
 
   async abrirAba(nome: Aba) {

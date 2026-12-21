@@ -160,8 +160,8 @@ test.describe("LTCAT - Referências - Configurações gerais", () => {
         expect(modeloAbrangencia(await listaCom(page, r))).toBe(true)
       })
 
-      // POSSÍVEL BUG: em 2026-10-20 o modelo (abrangência só 711005) aparece em Curitiba com a Unidade 711001. Pela EF (mesma H1 + mesma H2) não deveria listar.
-      test.fail("TST891 - Curitiba com a Unidade 711001 não traz o modelo da 711005", async ({ ltcatCadastroPage: cadastro, ltcatReferenciasPage: r, page }) => {
+      // em 2026-10-20 o modelo (abrangência só 711005) aparecia em Curitiba com a Unidade 711001; corrigido em 2026-10-30
+      test("TST891 - Curitiba com a Unidade 711001 não traz o modelo da 711005", async ({ ltcatCadastroPage: cadastro, ltcatReferenciasPage: r, page }) => {
         await cadastro.selecionarOpcao(cadastro.regiao, ltcatValido.regiao)
         await cadastro.selecionarOpcao(cadastro.unidade, /711001/)
         expect(modeloAbrangencia(await listaCom(page, r))).toBe(false)
@@ -569,7 +569,7 @@ test.describe("LTCAT - Referências - Configurações gerais", () => {
         ids: { inicial: "TST975/TST976", rapido: "TST989", limpar: "TST990", help: "TST995/TST996", foco: "TST997" },
       },
       {
-        nome: "PCDs", campo: "expostosPcds" as const, help: "Informe a quantidade pessoas com deficiência expostas neste LTCAT",
+        nome: "PCDs", campo: "expostosPcds" as const, help: "Informe a quantidade de pessoas com deficiência expostas neste LTCAT",
         ids: { inicial: "TST1008/TST1009", rapido: "TST1017 (digitação rápida)", limpar: "TST1023", help: "TST1024", foco: "TST1038" },
       },
     ]
@@ -645,8 +645,8 @@ test.describe("LTCAT - Referências - Configurações gerais", () => {
       })
     }
 
-    // POSSÍVEL ERRO DE TEXTO (EF e tela): "quantidade pessoas com deficiência" sem o "de"; a planilha pede "quantidade de pessoas"
-    test.fail("TST1025 - PCDs: help com a ortografia 'quantidade de pessoas'", async ({ ltcatReferenciasPage: r, idioma }) => {
+    // até 2026-10-20 a tela mostrava "quantidade pessoas com deficiência" (sem o "de"); corrigido em 2026-10-29
+    test("TST1025 - PCDs: help com a ortografia 'quantidade de pessoas'", async ({ ltcatReferenciasPage: r, idioma }) => {
       const icone = r.campoExpostos("expostosPcds").locator("apls-icon")
       await expect(await idioma.textoDoHelp(icone)).toHaveText("Informe a quantidade de pessoas com deficiência expostas neste LTCAT")
     })
@@ -696,10 +696,9 @@ test.describe("LTCAT - Referências - Configurações gerais", () => {
       for (const { campo } of CAMPOS) await expect(r[campo]).toHaveValue("")
     })
 
-    // BUG REAL (visto em 2026-10-20): o campo aceita 10 dígitos (EF), mas a API só aceita int (até 2147483647);
-    // acima disso o POST /ltcat_ghe/ltcat responde 400 "Numeric value out of range of int" e a tela mostra
-    // "Ocorreu um erro inesperado. Favor entrar em contato com o suporte."
-    test.fail("TST971/TST999 - salvar com 9999999999 (10 dígitos, limite da EF) salva normalmente", async ({ ltcatCadastroPage: cadastro, ltcatReferenciasPage: r, page }) => {
+    // em 2026-10-20 a API só aceitava int (até 2147483647) e respondia 400 "Numeric value out of range of int";
+    // corrigido em 2026-10-29: o PUT /higiene-ltcat/ltcat_ghe/ltcat responde 200 e grava 9999999999
+    test("TST971/TST999 - salvar com 9999999999 (10 dígitos, limite da EF) salva normalmente", async ({ ltcatCadastroPage: cadastro, ltcatReferenciasPage: r, page }) => {
       await cadastro.preencherObrigatorios({ ...ltcatValido, vigenciaInicio: "01/01/2026", vigenciaFim: "31/12/2026" })
       await cadastro.preencherConfiguracoesObrigatorias()
       await r.expostosHomens.pressSequentially("9999999999")

@@ -81,12 +81,10 @@ test.describe("LTCAT - Anexos - Ordenação", () => {
     await expect(a.linhasAnexo).toHaveCount(100)
   })
 
-  // BUG (a confirmar com o time): a grade tem altura fixa e rolagem própria. Com ~50 anexos, ao arrastar uma linha
-  // para fora da parte visível a lista não rola sozinha (sem autoscroll) e a linha é solta na primeira posição VISÍVEL
-  // (~41), não na 1. Girar a roda durante o arrasto rola a lista, mas a posição de soltura continua errada.
-  // Remover o test.fail quando corrigirem.
-  test("TST1208 - [bug] arrastar a última linha para a primeira com 50 anexos", async ({ ltcatAnexosPage: a, ltcatAnexoModal: m, page }) => {
-    test.fail(true, "a grade não rola sozinha durante o arrasto: a linha não chega à primeira posição")
+  // a grade tem altura fixa e rolagem própria. Até 2026-10-29, com ~50 anexos a lista não rolava sozinha durante o
+  // arrasto e a linha era solta na primeira posição VISÍVEL (~41), não na 1. Em 2026-10-30, em velocidade normal,
+  // a linha chegou ao topo: corrigido.
+  test("TST1208 - arrastar a última linha para a primeira com 50 anexos", async ({ ltcatAnexosPage: a, ltcatAnexoModal: m, page }) => {
     test.setTimeout(900000)
     const lista = nomes(50)
     await incluirAnexosEmLote(page, a, m, lista)

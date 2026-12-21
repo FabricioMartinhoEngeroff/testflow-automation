@@ -6,6 +6,7 @@ import { ltcatValido } from "@support/data/ltcat"
 import type { Locator, Page } from "@playwright/test"
 import { LtcatPage, type Coluna } from "@support/actions/seguranca/programas-e-laudos/ltcat/LTCAT"
 import { URLS } from "@support/urls"
+import { esperarCriacao, esperarRevisao, lerCampos } from "@support/actions/Revisor"
 
 const REGIAO = ltcatValido.regiao
 const MSG_CAMPOS_OBRIGATORIOS = "Existem um ou mais campos obrigatórios que não foram preenchidos."
@@ -1280,7 +1281,7 @@ test.describe("LTCAT - Tela de pesquisa (E2E)", () => {
     })
 
     // registro próprio com revisão (vigência em maio de 2021): Revisor, assinatura e exclusão
-    test("registro próprio: Revisor mostra quem alterou e quando, sem item de assinatura, e exclui com revisões", async ({ ltcatPage, ltcatCadastroPage: cadastro, ltcatHistoricoRevisoesModal: modal, page, toast }) => {
+    test("registro próprio: Revisor mostra quem criou e quando, sem item de assinatura, e exclui com revisões", async ({ ltcatPage, ltcatCadastroPage: cadastro, ltcatHistoricoRevisoesModal: modal, page, toast }) => {
       test.setTimeout(240_000)
       const INICIO = "01/05/2021"
       const buscar = async () => {
@@ -1310,17 +1311,20 @@ test.describe("LTCAT - Tela de pesquisa (E2E)", () => {
         const linha = await buscar()
         expect(linha, "o LTCAT criado aparece na pesquisa").toBeGreaterThanOrEqual(0)
 
-        await test.step("Revisor: 'Revisor: <usuário> Data dd/mm/aaaa hh:mm:ss' com o usuário logado e a data de hoje", async () => {
+        // até 2026-10-29 o tooltip era "Revisor: <usuário> Data ..."; em 2026-10-30 já vinha no padrão do Revisor global
+        await test.step("Revisor: tooltip com quem criou (usuário logado) e quando (hoje), sem revisão", async () => {
           const saudacao = await page.locator("apls-navegador-superior .saudacao").innerText()
           const primeiroNome = saudacao.match(/Olá\s+(\S+?),/)?.[1] ?? ""
           const hoje = new Date().toLocaleDateString("pt-BR")
           await ltcatPage.abrirMenuDaLinha(linha)
           await ltcatPage.itemDoMenu("Revisor").hover()
-          const tooltip = page.locator(".mat-tooltip").last()
+          const tooltip = page.locator(".mat-tooltip").filter({ hasText: "Criado por:" })
           await expect(tooltip).toBeVisible()
-          await expect.soft(tooltip).toHaveText(/Revisor: .+ Data \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2}/)
-          await expect.soft(tooltip).toContainText(primeiroNome)
-          await expect.soft(tooltip).toContainText(hoje)
+          const campos = lerCampos(await tooltip.innerText())
+          esperarCriacao(campos)
+          expect.soft(campos.criadoPor).toContain(primeiroNome)
+          expect.soft(campos.dataCriacao).toContain(hoje)
+          esperarRevisao(campos, { editado: false })
         })
 
         await test.step("sem assinatura digital não aparece 'Gerar LTCAT assinado digitalmente'", async () => {

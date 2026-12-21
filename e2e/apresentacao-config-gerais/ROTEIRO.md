@@ -41,15 +41,13 @@ Pausa entre ações: `SLOWMO=1500 npx playwright test -c ...` (padrão 800 ms).
 | TST885/TST886 — todos os componentes visíveis | O teste mais simples: confere que tudo da EF está na tela. |
 | TST888 — resolução reduzida | O teste **diminui a janela** para 768px (`setViewportSize`) e mede se surgiu rolagem horizontal executando JavaScript dentro da página (`page.evaluate`). Isso ninguém confere à mão em todo build. |
 
-### 4. Modelo de documento (4 min) — a parte mais difícil (só código, sem vídeo)
-Na gravação de 29/10 os dois TST891 **não chegaram a testar o modelo**: o cabeçalho do cadastro abriu com os nomes
-Região/Unidade/Setor em branco (`*` e `undefined`) e ficou assim por 10 minutos (ver "Problema do Apollus" no fim).
-Não mostre esses vídeos; explique pelo código (linhas 142-169):
+### 4. Modelo de documento (4 min) — a parte mais difícil
+Mostre o vídeo do TST891 da Argentina e o código (linhas 142-169):
 
 | Teste | O que falar |
 |---|---|
 | TST891 — Argentina + Unidade 7003 traz o modelo | Regra de **abrangência**: o modelo QA-AUT-57265 só deve aparecer para algumas Unidades. O catálogo carrega em etapas (primeiro os corporativos), então o teste usa `expect.poll` (função `opcoesEstaveis`, linha 45): fica olhando a lista até ela parar de mudar. Sem isso o teste leria a lista pela metade. |
-| 🐞 TST891 — Curitiba + Unidade 711001 | **Bug encontrado em 20/10**: o modelo com abrangência só na 711005 aparece na 711001. Pela EF não deveria. Marcado com `test.fail`: o teste "espera falhar" enquanto o bug existir. |
+| ✅ TST891 — Curitiba + Unidade 711001 | Em 20/10 o modelo com abrangência só na 711005 aparecia na 711001 (pela EF não deveria) e o teste ficou com `test.fail`. **Em 30/10 foi corrigido**: o catálogo da 711001 voltou sem o QA-AUT-57265, e o Playwright avisou com "Expected to fail, but passed". |
 
 ### 5. Vigência do laudo (3 min)
 | Teste | O que falar |
@@ -77,20 +75,21 @@ em laço (linha 576): mostrar a tabela `ENTRADAS` para explicar como 1 bloco de 
 
 ### 8. Fechamento (1 min)
 - Trace: abrir um teste e mostrar a linha do tempo (antes/depois de cada clique, console, rede).
-- Bugs: 1 ainda registrado (TST891), 2 que a automação detectou como corrigidos (TST1025, TST971).
+- Bugs: 3 registrados pela automação (TST891, TST1025, TST971) e os 3 já corrigidos — o próprio teste avisou cada correção.
 - Pergunta para a equipe: quais telas automatizar depois.
 
-## Resultado da gravação de 29/10 (27,8 min)
-- 9 passaram: TST885/886, TST888, TST905, TST908, TST910, TST939, TST922-924, TST925, TST969/997.
-- 2 TST891 falharam por timeout esperando o campo "Região *" (problema do Apollus abaixo).
-- TST1025 e TST971/999 aparecem como **failed** no relatório com "Expected to fail, but passed":
-  é o `test.fail` avisando que os bugs foram corrigidos. O `test.fail` desses dois ainda precisa ser retirado do spec.
+## Resultado da gravação de 30/10 (07:48)
+- 12 passaram.
+- O TST891 de Curitiba + 711001 aparece como **failed** com "Expected to fail, but passed": era o `test.fail`
+  avisando que o bug de abrangência foi corrigido. O `test.fail` foi retirado depois da gravação; numa nova
+  gravação ele passa.
 
-## Problema do Apollus: cabeçalho sem os nomes dos campos
-Ao abrir um LTCAT novo, às vezes o cabeçalho mostra `*` no lugar de "Região *" e `undefined` no lugar de Unidade
-e Setor, e não se recupera (10 min na gravação). As chamadas ao servidor são as mesmas de quando funciona.
-Visto 3 vezes em 29/10 (TST1149 dos Anexos e os dois TST891). Vídeos em
-`resultados/referencias-configuracoes--ec5be--Unidade-7003-traz-o-modelo-ltcat/video.webm`.
+## Por que os TST891 falharam (não é bug do LTCAT)
+O cabeçalho mostrou `*` no lugar de "Região *" e `undefined` no lugar de Unidade e Setor porque, naquele horário,
+o servidor devolveu os títulos da hierarquia do ambiente vazios (`dados_usuario_ivy` → `hierarquia.descricaoPT`
+= "" / null). Às 20:45 os títulos já tinham voltado. Alguém mexeu na configuração da hierarquia do dev; nenhum
+teste nosso altera isso. Também derrubou o TST1149 dos Anexos. Desde 30/10 o teste para em 5 s com a mensagem
+"títulos da hierarquia vazios no ambiente" em vez de ficar 10 min esperando.
 
 ## Se algo der errado
 - Relatório não abre → conferir se está na pasta `e2e` (prompt termina em `/e2e`).
