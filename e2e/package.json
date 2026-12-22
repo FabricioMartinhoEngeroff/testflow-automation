@@ -1,0 +1,21 @@
+{
+  "name": "apollus-e2e-playwright",
+  "private": true,
+  "description": "Testes E2E (simulação de usuário) do Apollus com Playwright",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "apollus:test": "playwright test -c apollus",
+    "apollus:test:headed": "playwright test -c apollus --headed",
+    "apollus:test:ui": "playwright test -c apollus --ui",
+    "apollus:last:report": "playwright show-report apollus/playwright-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.1",
+    "@types/node": "^24.19.2",
+    "dotenv": "^18.0.8",
+    "typescript": "^7.0.2"
+  }
+}

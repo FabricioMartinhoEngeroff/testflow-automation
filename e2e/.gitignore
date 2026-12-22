@@ -1,0 +1,15 @@
+node_modules/
+.env
+.auth/
+test-results/
+playwright-report/
+blob-report/
+junit.xml
+
+# Cache do npm do Jenkins (npm_config_cache no workspace)
+.npm/
+
+# IA: preferências pessoais e saída do MCP do Playwright
+CLAUDE.local.md
+.claude/settings.local.json
+.playwright-mcp/

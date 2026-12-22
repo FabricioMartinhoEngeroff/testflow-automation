@@ -1,0 +1,47 @@
+// Testes E2E (Playwright) contra um ambiente publicado.
+// Pré-requisito no Jenkins: credencial "Username with password" com id 'e2e-apollus-dev' (usuário de teste do Apollus).
+pipeline {
+  agent {
+    docker {
+      // Mesma versão do @playwright/test em package.json: atualizar os dois juntos.
+      // A imagem traz Node 24, o mesmo de "engines", .nvmrc e @types/node
+      image 'mcr.microsoft.com/playwright:v1.64.1-noble'
+      args '--ipc=host'
+    }
+  }
+
+  environment {
+    CI = 'true'
+    E2E_HOST = 'https://apollus.dev.apollusehs.com.br'
+    // Cache do npm dentro do workspace: o usuário do container não tem HOME gravável
+    npm_config_cache = "${WORKSPACE}/.npm"
+  }
+
+  options {
+    timeout(time: 30, unit: 'MINUTES')
+    disableConcurrentBuilds()
+  }
+
+  stages {
+    stage('Instalar') {
+      steps {
+        sh 'npm ci --no-audit --no-fund'
+      }
+    }
+
+    stage('E2E - Apollus') {
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'e2e-apollus-dev', usernameVariable: 'E2E_USUARIO', passwordVariable: 'E2E_SENHA')]) {
+          sh 'npm run apollus:test'
+        }
+      }
+    }
+  }
+
+  post {
+    always {
+      junit allowEmptyResults: true, testResults: 'apollus/junit.xml'
+      archiveArtifacts allowEmptyArchive: true, artifacts: 'apollus/playwright-report/**, apollus/test-results/**'
+    }
+  }
+}
