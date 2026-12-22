@@ -1,0 +1,129 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { escolherOpcao, escolherPrimeiraOpcao } from '../../componentes/selecao';
+
+// Massa base fixa da base E2E
+export const LTCAT_MINIMO = {
+  regiao: '71 - 71-CURITIBA',
+  dataBase: '01/10/2026',
+  vigencia: { inicio: '01/10/2026', fim: '31/10/2026' },
+  avaliacao: 'Avaliação E2E',
+};
+const RESPONSAVEL_DA_REVISAO = /Ataíde Soares Pina/;
+
+export const MSG_CAMPOS_OBRIGATORIOS = 'Existem um ou mais campos obrigatórios que não foram preenchidos.';
+
+export type CampoObrigatorio =
+  | 'Responsável técnico'
+  | 'Modelo de documento'
+  | 'Vigência do laudo'
+  | 'Avaliação realizada em'
+  | 'Condições operacionais';
+
+export async function abrirNovoLtcat({ page }: { page: Page }) {
+  await page.goto('seguranca/programas-laudos/ltcat/cadastro');
+  await expect(page.getByRole('heading', { name: 'Cadastro de LTCAT', exact: true })).toBeVisible();
+}
+
+export function cabecalho(page: Page) {
+  return {
+    regiao: page.getByRole('combobox', { name: /^Região/ }),
+    unidade: page.getByRole('combobox', { name: /^Unidade/ }),
+    setor: page.getByRole('combobox', { name: /^Setor/ }),
+    ghe: page.getByRole('combobox', { name: /^GHE/ }),
+    dataBase: page.getByRole('textbox', { name: 'Data base', exact: true }),
+  };
+}
+
+export function camposReferencias(page: Page) {
+  return {
+    responsavelTecnico: page.getByRole('combobox', { name: /^Responsável técnico/ }),
+    art: page.getByRole('textbox', { name: 'ART', exact: true }),
+    avaliacaoRealizadaEm: page.getByRole('textbox', { name: /Avaliação das condições ambientais/ }),
+    condicoesOperacionais: page.getByRole('textbox', { name: /Condições operacionais/ }),
+    modeloDocumento: page.getByRole('combobox', { name: /^Modelo de documento/ }),
+    vigenciaInicio: page.getByRole('textbox', { name: 'Vigência do laudo', exact: true }),
+    vigenciaFim: page.getByRole('textbox', { name: 'Fim', exact: true }),
+  };
+}
+
+/** Preenche o mínimo para o LTCAT salvar: cabeçalho, obrigatórios de Referências e o exigido em Configurações */
+export async function preencherObrigatorios(page: Page, { condicoes, exceto }: { condicoes: string; exceto?: CampoObrigatorio }) {
+  const topo = cabecalho(page);
+  const c = camposReferencias(page);
+  const preencher = (campo: CampoObrigatorio) => campo !== exceto;
+
+  await test.step('Identificação', async () => {
+    await escolherOpcao(page, topo.regiao, LTCAT_MINIMO.regiao);
+    await topo.dataBase.fill(LTCAT_MINIMO.dataBase);
+  });
+
+  await test.step('Aba Referências: obrigatórios', async () => {
+    if (preencher('Responsável técnico')) await escolherPrimeiraOpcao(page, c.responsavelTecnico);
+    if (preencher('Modelo de documento')) await escolherPrimeiraOpcao(page, c.modeloDocumento);
+    if (preencher('Vigência do laudo')) {
+      await c.vigenciaInicio.fill(LTCAT_MINIMO.vigencia.inicio);
+      await c.vigenciaFim.fill(LTCAT_MINIMO.vigencia.fim);
+    }
+    if (preencher('Avaliação realizada em')) await c.avaliacaoRealizadaEm.fill(LTCAT_MINIMO.avaliacao);
+    if (preencher('Condições operacionais')) await c.condicoesOperacionais.fill(condicoes);
+  });
+
+  await test.step('Aba Configurações: obrigatórios', async () => {
+    // Num LTCAT novo não vem nenhuma descrição de atividades nem fator de troca, e sem eles não salva
+    await page.getByRole('tab', { name: 'Configurações', exact: true }).click();
+    await page.getByRole('checkbox', { name: /^GHE\b/ }).check();
+    await page.getByRole('radio', { name: /^q5\b/ }).check();
+    await page.getByRole('tab', { name: 'Referências', exact: true }).click();
+  });
+}
+
+export async function salvarLtcat(page: Page) {
+  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(page.getByText('Registro salvo com sucesso')).toBeVisible();
+  await expect(page).toHaveURL(/ltcat\/cadastro.*idkey=\d+/);
+}
+
+export function modalRevisoes(page: Page) {
+  const modal = page.getByRole('dialog').filter({ hasText: 'Histórico de revisões' });
+  return {
+    modal,
+    versao: modal.getByRole('textbox', { name: 'Versão', exact: true }),
+    responsavel: modal.getByRole('combobox', { name: /^Responsável técnico/ }),
+    dataRevisao: modal.getByRole('textbox', { name: /^Data da revisão/ }),
+    motivo: modal.getByRole('textbox', { name: /^Motivo da revisão/ }),
+    // Os botões do formulário só têm ícone: o texto deles é o nome do ícone
+    adicionar: modal.getByRole('button').filter({ hasText: /^\s*add\s*$/ }),
+    salvarEdicao: modal.getByRole('button').filter({ hasText: /^\s*save\s*$/ }),
+    cancelarEdicao: modal.getByRole('button').filter({ hasText: /^\s*(close|clear)\s*$/ }).last(),
+    salvar: modal.getByRole('button', { name: 'Salvar', exact: true }),
+    fechar: modal.getByRole('button', { name: 'Fechar', exact: true }),
+    linhas: modal
+      .getByRole('row')
+      .filter({ has: page.getByRole('cell') })
+      .filter({ hasNotText: 'Sem registros para listar.' }),
+  };
+}
+
+export async function abrirRevisoes(page: Page) {
+  await page.getByRole('button', { name: /Revisões/ }).click();
+  await expect(modalRevisoes(page).versao).toBeVisible();
+}
+
+/** Preenche e clica em Adicionar. Não confere o resultado: cada teste confere o seu */
+export async function adicionarRevisao(page: Page, { versao, motivo, data }: { versao: string; motivo: string; data?: string }) {
+  const m = modalRevisoes(page);
+  await m.versao.fill(versao);
+  await escolherOpcao(page, m.responsavel, RESPONSAVEL_DA_REVISAO);
+  if (data) await digitarData(m.dataRevisao, data);
+  await m.motivo.fill(motivo);
+  await m.adicionar.click();
+}
+
+/** Nas modais a data tem máscara e o fill() embaralha os números: digita só os dígitos */
+export async function digitarData(campo: Locator, data: string) {
+  await campo.click();
+  await campo.selectText();
+  await campo.press('Backspace');
+  await campo.pressSequentially(data.replace(/\D/g, ''));
+  await campo.press('Tab');
+}
