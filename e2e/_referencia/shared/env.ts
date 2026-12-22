@@ -7,7 +7,7 @@ import { fileURLToPath } from "url"
 // de outro diretório e não acha o .env com dotenv.config() sem argumento).
 // Usa import.meta.url em vez de __dirname porque este arquivo roda como
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-dotenv.config({ path: path.resolve(__dirname, "../.env") })
+dotenv.config({ path: path.resolve(__dirname, "../../.env") })
 
 function obrigatoria(nome: string): string {
   const valor = process.env[nome]

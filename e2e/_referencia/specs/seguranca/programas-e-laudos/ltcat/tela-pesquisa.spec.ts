@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { abrirMenuDaLinha, campo, escolherOpcoes, limparFiltros, linhas, pesquisar } from '../../../../support/componentes/pesquisa';
 
 // Massa base fixa da base E2E
 const MASSA = {
@@ -15,6 +16,7 @@ const ANO_SEM_LTCAT = new Date().getFullYear() + 10;
 test.describe('Segurança - LTCAT - Pesquisa', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('seguranca/programas-laudos/ltcat');
+    await expect(page.getByRole('heading', { name: 'Lista de LTCATs', exact: true })).toBeVisible();
     await limparFiltros(page);
   });
 
@@ -34,7 +36,7 @@ test.describe('Segurança - LTCAT - Pesquisa', () => {
   });
 
   test.fixme('TST039, 437, 438, 439, 442 - Excluir: confirmar remove o LTCAT e mostra sucesso', async () => {
-    // Depende de criar o próprio LTCAT: entra junto com o cadastro.spec.ts
+    // Depende de criar o próprio LTCAT: entra junto com o cadastro
   });
 
   test('TST040, 432, 433, 436 - Excluir: Fechar no modal mantém o LTCAT', async ({ page }) => {
@@ -192,34 +194,8 @@ test.describe('Segurança - LTCAT - Pesquisa', () => {
   });
 });
 
-function campo(page: Page, rotulo: 'Região' | 'Unidade' | 'Setor') {
-  return page.getByRole('combobox', { name: new RegExp(`^${rotulo}`) });
-}
-
-function linhas(page: Page) {
-  return page.getByRole('row').filter({ has: page.getByRole('cell') });
-}
-
 function anoDe(data: string) {
   return Number(data.slice(-4));
-}
-
-async function limparFiltros(page: Page) {
-  await expect(page.getByRole('heading', { name: 'Lista de LTCATs', exact: true })).toBeVisible();
-
-  // O Limpar só aparece quando há filtro preenchido
-  const limpar = page.getByRole('button', { description: 'Limpar', exact: true });
-  if (await limpar.isVisible()) await limpar.click();
-
-  await expect(campo(page, 'Região')).toHaveValue('');
-}
-
-async function escolherOpcoes(page: Page, combo: Locator, opcoes: string[]) {
-  await combo.click();
-  for (const opcao of opcoes) {
-    await page.getByRole('option', { name: opcao }).click();
-  }
-  await page.getByRole('button', { description: 'Confirmar', exact: true }).click();
 }
 
 async function trocarOpcao(page: Page, combo: Locator, de: string, para: string) {
@@ -232,13 +208,4 @@ async function trocarOpcao(page: Page, combo: Locator, de: string, para: string)
 async function escolherAno(page: Page, ano: number) {
   await page.getByRole('combobox', { name: 'Ano', exact: true }).click();
   await page.getByRole('option', { name: String(ano), exact: true }).click();
-}
-
-async function pesquisar(page: Page) {
-  await page.getByRole('button', { description: 'Pesquisar', exact: true }).click();
-}
-
-async function abrirMenuDaLinha(linha: Locator) {
-  // O botão ⋮ é o último da linha
-  await linha.getByRole('button').last().click();
 }
