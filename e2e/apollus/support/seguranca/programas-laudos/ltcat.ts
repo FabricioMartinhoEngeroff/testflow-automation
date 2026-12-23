@@ -72,7 +72,10 @@ export async function preencherObrigatorios(page: Page, { condicoes, exceto }: {
     // Num LTCAT novo não vem nenhuma descrição de atividades nem fator de troca, e sem eles não salva
     await page.getByRole('tab', { name: 'Configurações', exact: true }).click();
     await page.getByRole('checkbox', { name: /^GHE\b/ }).check();
-    await page.getByRole('radio', { name: /^q5\b/ }).check();
+    // O círculo do Material cobre o input e intercepta o clique: clica no rótulo
+    const q5 = page.getByRole('radio', { name: /^q5\b/ });
+    await page.getByRole('radiogroup').filter({ has: q5 }).getByText('q5', { exact: true }).click();
+    await expect(q5).toBeChecked();
     await page.getByRole('tab', { name: 'Referências', exact: true }).click();
   });
 }

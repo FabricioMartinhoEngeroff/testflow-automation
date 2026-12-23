@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { sufixoUnico } from '../../../../../../support/dados';
 import { responderConfirmacao } from '../../../../../../support/componentes/confirmacao';
 import { escolherOpcao, substituirOpcao } from '../../../../../../support/componentes/selecao';
@@ -8,6 +8,7 @@ import {
   adicionarRevisao,
   cabecalho,
   camposReferencias,
+  digitarData,
   LTCAT_MINIMO,
   modalRevisoes,
   MSG_CAMPOS_OBRIGATORIOS,
@@ -230,12 +231,42 @@ test.describe('Segurança - LTCAT - Cadastro - Referências', () => {
 
   test('TST904, 905 - Vigência com o fim antes do início é bloqueada', async ({ page }) => {
     const c = camposReferencias(page);
+    await preencherObrigatorios(page, { condicoes: `E2E LTCAT ${sufixoUnico()}` });
 
-    await c.vigenciaInicio.fill('31/12/2026');
-    await c.vigenciaFim.fill('01/01/2026');
-    await c.vigenciaFim.press('Tab');
+    await digitarData(c.vigenciaInicio, '31/12/2026');
+    await digitarData(c.vigenciaFim, '01/01/2026');
+    await page.getByRole('button', { name: 'Salvar', exact: true }).click();
 
     await expect(page.getByText(MSG.fimMenor)).toBeVisible();
+    await expect(page).not.toHaveURL(/idkey=/);
+  });
+
+  test('SEM-ID - Vigência com o início alterado para depois do fim é bloqueada', async ({ page }) => {
+    const c = camposReferencias(page);
+    await preencherObrigatorios(page, { condicoes: `E2E LTCAT ${sufixoUnico()}` });
+    await digitarData(c.vigenciaInicio, '01/01/2026');
+    await digitarData(c.vigenciaFim, '31/12/2026');
+
+    await digitarData(c.vigenciaInicio, '01/01/2027');
+    await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+
+    await expect(page.getByText(MSG.fimMenor)).toBeVisible();
+    await expect(page).not.toHaveURL(/idkey=/);
+  });
+
+  test('SEM-ID - Vigência com data inválida não grava', async ({ page }) => {
+    const c = camposReferencias(page);
+    await preencherObrigatorios(page, { condicoes: `E2E LTCAT ${sufixoUnico()}` });
+
+    await digitarData(c.vigenciaInicio, '31/02/2026');
+    // A máscara engole o último dígito de uma data inexistente
+    await expect(c.vigenciaInicio).toHaveValue('31/02/202');
+    await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+
+    // A tela só marca o campo em vermelho: não aparece mensagem nem o toast de salvo
+    await expect(page.getByText('Registro salvo com sucesso')).toBeHidden();
+    await expect(page).not.toHaveURL(/idkey=/);
+    await expect(c.vigenciaInicio).toHaveValue('31/02/202');
   });
 
   for (const { tst, preenchida } of [
@@ -266,7 +297,7 @@ test.describe('Segurança - LTCAT - Cadastro - Referências', () => {
     await test.step('Escolhe o modelo, marca as opções, preenche os expostos e salva', async () => {
       await preencherObrigatorios(page, { condicoes: `E2E LTCAT ${sufixoUnico()}` });
       await substituirOpcao(page, c.modeloDocumento, MASSA.modelosDaRegiao[0]);
-      for (const opcao of OPCOES_DO_LAUDO) await opcaoDoLaudo(page, opcao).check();
+      for (const opcao of OPCOES_DO_LAUDO) await alternarOpcaoDoLaudo(page, opcao, true);
       await mulheres.fill('3');
       // 10 dígitos é o limite da EF; a API já recusou esse valor (erro 400)
       await homens.fill('9999999999');
@@ -291,9 +322,9 @@ test.describe('Segurança - LTCAT - Cadastro - Referências', () => {
       await substituirOpcao(page, c.modeloDocumento, MASSA.modelosDaRegiao[1]);
       await c.vigenciaFim.fill('30/11/2026');
       await c.vigenciaFim.press('Tab');
-      await opcaoDoLaudo(page, OPCOES_DO_LAUDO[0]).uncheck();
-      await mulheres.fill('4');
-      await homens.fill('');
+      await alternarOpcaoDoLaudo(page, OPCOES_DO_LAUDO[0], false);
+      await redigitar(mulheres, '4');
+      await redigitar(homens, '');
       await salvarLtcat(page);
 
       await page.reload();
@@ -320,7 +351,7 @@ test.describe('Segurança - LTCAT - Cadastro - Referências', () => {
       await expect(m.modal).toBeHidden();
 
       await expect(historico).toBeEnabled();
-      await historico.check();
+      await alternarOpcaoDoLaudo(page, HISTORICO_NO_LAUDO, true);
       await expect(historico).toBeChecked();
     });
 
@@ -337,6 +368,56 @@ test.describe('Segurança - LTCAT - Cadastro - Referências', () => {
     });
   });
 
+  test('SEM-ID - Estado inicial do cadastro novo: campos em branco, opções desmarcadas e histórico bloqueado', async ({ page }) => {
+    const c = camposReferencias(page);
+
+    for (const campo of [c.art, c.avaliacaoRealizadaEm, c.condicoesOperacionais, c.vigenciaInicio, c.vigenciaFim]) {
+      await expect(campo).toHaveValue('');
+    }
+    for (const rotulo of [/^Expostos - Mulheres/, /^Expostos - Homens/, /^Expostos - PCDs/, /^Total de expostos/]) {
+      await expect(page.getByRole('textbox', { name: rotulo })).toHaveValue('');
+    }
+    for (const opcao of OPCOES_DO_LAUDO) await expect(opcaoDoLaudo(page, opcao)).not.toBeChecked();
+    await expect(opcaoDoLaudo(page, HISTORICO_NO_LAUDO)).not.toBeChecked();
+    await expect(opcaoDoLaudo(page, HISTORICO_NO_LAUDO)).toBeDisabled();
+  });
+
+  test('SEM-ID - Carregar expostos só funciona com Data base e Hierarquia 1 preenchidas', async ({ page }) => {
+    // O ícone bloqueado só fica cinza (sem aria-disabled nem papel de botão): confere pelo efeito do clique.
+    // Data base sem GHE vigente: liberado, o clique troca o total por 0
+    const topo = cabecalho(page);
+    const total = totalDeExpostos(page);
+    await total.fill('99');
+
+    await test.step('Sem Data base e sem Hierarquia 1', async () => {
+      await carregarExpostos(page);
+      await expect(total).toHaveValue('99');
+    });
+
+    await test.step('Só com Data base', async () => {
+      await topo.dataBase.fill('01/01/1950');
+      await topo.dataBase.press('Tab');
+      await carregarExpostos(page);
+      await expect(total).toHaveValue('99');
+    });
+
+    await test.step('Só com Hierarquia 1', async () => {
+      await redigitar(topo.dataBase, '');
+      await topo.dataBase.press('Tab');
+      await expect(topo.dataBase).toHaveValue('');
+      await escolherOpcao(page, topo.regiao, MASSA.regiao);
+      await carregarExpostos(page);
+      await expect(total).toHaveValue('99');
+    });
+
+    await test.step('Com as duas', async () => {
+      await topo.dataBase.fill('01/01/1950');
+      await topo.dataBase.press('Tab');
+      await carregarExpostos(page);
+      await expect(total).toHaveValue('0');
+    });
+  });
+
   test('SEM-ID - Carregar expostos sem GHE vigente na data base troca o total por 0 e deixa editar', async ({ page }) => {
     const topo = cabecalho(page);
     const total = totalDeExpostos(page);
@@ -348,8 +429,87 @@ test.describe('Segurança - LTCAT - Cadastro - Referências', () => {
     await carregarExpostos(page);
     await expect(total).toHaveValue('0');
 
-    await total.fill('12');
+    await redigitar(total, '12');
     await expect(total).toHaveValue('12');
+  });
+
+  test('SEM-ID - Equipe: excluir um membro já salvo grava a exclusão', async ({ page }) => {
+    await preencherObrigatorios(page, { condicoes: `E2E LTCAT ${sufixoUnico()}` });
+    await adicionarMembros(page, MASSA.equipe.slice(0, 2));
+    await salvarLtcat(page);
+    await page.reload();
+    await expect(linhasDaEquipe(page)).toHaveCount(2);
+
+    await excluirMembro(page, MASSA.equipe[0], 'Excluir');
+    await salvarLtcat(page);
+    await page.reload();
+
+    await expect(linhasDaEquipe(page)).toHaveText([new RegExp(MASSA.equipe[1])]);
+  });
+
+  test('SEM-ID - Incluir histórico de revisões marcado permanece ao salvar e recarregar', async ({ page }) => {
+    const historico = opcaoDoLaudo(page, HISTORICO_NO_LAUDO);
+    const m = modalRevisoes(page);
+    await preencherObrigatorios(page, { condicoes: `E2E LTCAT ${sufixoUnico()}` });
+    await abrirRevisoes(page);
+    await adicionarRevisao(page, { versao: '1', motivo: 'Motivo E2E' });
+    await m.salvar.click();
+    await expect(m.modal).toBeHidden();
+    await alternarOpcaoDoLaudo(page, HISTORICO_NO_LAUDO, true);
+    await salvarLtcat(page);
+
+    await page.reload();
+    await expect(historico).toBeChecked();
+    await expect(historico).toBeEnabled();
+    await abrirRevisoes(page);
+    await expect(m.linhas).toHaveCount(1);
+    await expect(m.linhas).toContainText('Motivo E2E');
+  });
+
+  test('SEM-ID - Salvar na aba Configurações com obrigatório pendente em Referências volta para Referências sem gravar', async ({ page }) => {
+    const c = camposReferencias(page);
+    await preencherObrigatorios(page, { condicoes: '', exceto: 'Condições operacionais' });
+    await page.getByRole('tab', { name: 'Configurações', exact: true }).click();
+
+    await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+
+    await expect(page.getByText(MSG_CAMPOS_OBRIGATORIOS)).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Referências', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(c.avaliacaoRealizadaEm).toHaveValue(LTCAT_MINIMO.avaliacao);
+    await expect(c.vigenciaInicio).toHaveValue(LTCAT_MINIMO.vigencia.inicio);
+    await expect(c.condicoesOperacionais).toHaveValue('');
+    await expect(page).not.toHaveURL(/idkey=/);
+  });
+
+  test('SEM-ID - Alterar Incluir GHEs sem riscos: Não mantém o total e Sim recalcula', async ({ page }) => {
+    const topo = cabecalho(page);
+    const total = totalDeExpostos(page);
+    const semRiscos = page.getByRole('checkbox', { name: 'Incluir GHEs sem riscos', exact: true });
+    const pergunta = 'Deseja atualizar a informação de "Total de expostos"?';
+    await escolherOpcao(page, topo.regiao, MASSA.regiao);
+    // Sem GHE vigente na data base: recalcular dá 0
+    await topo.dataBase.fill('01/01/1950');
+    await topo.dataBase.press('Tab');
+    await total.fill('99');
+
+    const alternar = async (resposta: 'Não' | 'Sim') => {
+      await page.getByRole('tab', { name: 'Configurações', exact: true }).click();
+      const antes = await semRiscos.isChecked();
+      await page.getByRole('tabpanel', { name: 'Configurações' }).getByText('Incluir GHEs sem riscos', { exact: true }).click();
+      await responderConfirmacao(page, pergunta, resposta);
+      await expect(semRiscos).toBeChecked({ checked: !antes });
+      await page.getByRole('tab', { name: 'Referências', exact: true }).click();
+    };
+
+    await test.step('Responder Não muda a opção e mantém o total', async () => {
+      await alternar('Não');
+      await expect(total).toHaveValue('99');
+    });
+
+    await test.step('Responder Sim muda a opção e recalcula o total', async () => {
+      await alternar('Sim');
+      await expect(total).toHaveValue('0');
+    });
   });
 
   // Massa: Unidade só com 3 GHEs com risco: A (10 expostos) e C (15) vigentes na data base, B (5) fora da vigência
@@ -373,13 +533,27 @@ function opcaoDoLaudo(page: Page, opcao: string) {
   return page.getByRole('checkbox', { name: opcao });
 }
 
+/** A linha do layout cobre o input e intercepta o check(): clica no texto da opção */
+async function alternarOpcaoDoLaudo(page: Page, opcao: string, marcada: boolean) {
+  await page.getByRole('tabpanel', { name: 'Referências' }).getByText(opcao, { exact: true }).click();
+  await expect(opcaoDoLaudo(page, opcao)).toBeChecked({ checked: marcada });
+}
+
+/** Nos campos numéricos o fill() sobre um valor já existente concatena (3 vira 43): apaga e digita como o usuário */
+async function redigitar(campo: Locator, valor: string) {
+  await campo.click();
+  await campo.selectText();
+  await campo.press('Backspace');
+  if (valor) await campo.pressSequentially(valor);
+}
+
 function totalDeExpostos(page: Page) {
   return page.getByRole('textbox', { name: /^Total de expostos/ });
 }
 
 async function carregarExpostos(page: Page) {
-  // Na tela o recarregar é um ícone, sem role de botão
-  await page.getByRole('tabpanel', { name: 'Referências' }).getByRole('img').filter({ hasText: 'autorenew' }).click();
+  // O recarregar é um ícone aria-hidden, sem role de botão nem de img
+  await page.getByRole('tabpanel', { name: 'Referências' }).getByText('autorenew', { exact: true }).click();
 }
 
 /** Não confere o resultado: cada teste confere o seu */
