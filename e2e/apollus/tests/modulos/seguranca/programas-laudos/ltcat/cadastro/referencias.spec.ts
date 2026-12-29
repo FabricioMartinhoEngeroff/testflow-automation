@@ -55,6 +55,22 @@ const OPCOES_DO_LAUDO = [
 ];
 const HISTORICO_NO_LAUDO = 'Incluir histórico de revisões';
 
+// Profissionais da base E2E (Programas e laudos + Responsável técnico)
+const PROFISSIONAL = {
+  ataide: { cpf: '211.576.325-48', nome: 'Ataíde Soares Pina', registro: '55555555555555555555' },
+  maria: { cpf: '834.396.010-64', nome: 'Maria Alice Testes Valendo Real', registro: 'CRM25636-9' },
+};
+const NENHUM_REGISTRO = 'Nenhum registro encontrado.';
+const MSG_SAIR = 'Existem informações que não foram salvas. Deseja salvá-las antes de sair?';
+const MSG_DUPLICAR = 'Você deseja criar um novo LTCAT duplicando os dados deste cadastro?';
+const MSG_CONCORRENCIA = 'Os dados foram atualizados por outro usuário. Favor visualizar novamente o registro.';
+// Valores no limite de cada campo, com acento, caractere especial e (em Condições) quebra de linha
+const NO_LIMITE = {
+  art: 'ART-2026/0001 Çãé #@!% abcdefg',
+  avaliacao: 'Avaliação em campo Çãé #@!% '.padEnd(50, 'x'),
+  condicoes: 'Condições Çãé #@!%\nsegunda linha\n'.padEnd(1000, 'y'),
+};
+
 test.describe('Segurança - LTCAT - Cadastro - Referências', () => {
   test.beforeEach(abrirNovoLtcat);
 
@@ -68,7 +84,7 @@ test.describe('Segurança - LTCAT - Cadastro - Referências', () => {
     });
   }
 
-  test('TST663, 664, 691, 769, 770, 772, 773, 784, 785, 787, 837, 838, 839, 858, 859, 861 - Responsável, equipe, ART e textos salvos permanecem ao recarregar e a edição também é gravada', async ({ page }) => {
+  test('TST663, 664, 691, 769, 770, 772, 773, 784, 785, 787, 837, 838, 839, 859 - Responsável, equipe, ART e textos salvos permanecem ao recarregar e a edição também é gravada', async ({ page }) => {
     const c = camposReferencias(page);
     const condicoes = `E2E LTCAT ${sufixoUnico()}`;
 
@@ -99,6 +115,13 @@ test.describe('Segurança - LTCAT - Cadastro - Referências', () => {
       await expect(c.art).toHaveValue('ART-E2E-123');
       await expect(c.avaliacaoRealizadaEm).toHaveValue('Avaliação editada E2E');
       await expect(c.condicoesOperacionais).toHaveValue(`${condicoes} editado`);
+    });
+
+    await test.step('Editar a ART já salva grava o novo valor', async () => {
+      await c.art.fill('ART-E2E-456');
+      await salvarLtcat(page);
+      await page.reload();
+      await expect(c.art).toHaveValue('ART-E2E-456');
     });
   });
 
@@ -229,7 +252,7 @@ test.describe('Segurança - LTCAT - Cadastro - Referências', () => {
     }
   });
 
-  test('TST904, 905 - Vigência com o fim antes do início é bloqueada', async ({ page }) => {
+  test('TST905 - Vigência com o fim antes do início é bloqueada', async ({ page }) => {
     const c = camposReferencias(page);
     await preencherObrigatorios(page, { condicoes: `E2E LTCAT ${sufixoUnico()}` });
 
@@ -241,7 +264,7 @@ test.describe('Segurança - LTCAT - Cadastro - Referências', () => {
     await expect(page).not.toHaveURL(/idkey=/);
   });
 
-  test('SEM-ID - Vigência com o início alterado para depois do fim é bloqueada', async ({ page }) => {
+  test('TST904 - Vigência com o início alterado para depois do fim é bloqueada', async ({ page }) => {
     const c = camposReferencias(page);
     await preencherObrigatorios(page, { condicoes: `E2E LTCAT ${sufixoUnico()}` });
     await digitarData(c.vigenciaInicio, '01/01/2026');
@@ -254,7 +277,7 @@ test.describe('Segurança - LTCAT - Cadastro - Referências', () => {
     await expect(page).not.toHaveURL(/idkey=/);
   });
 
-  test('SEM-ID - Vigência com data inválida não grava', async ({ page }) => {
+  test('TST908 - Vigência com data inválida não grava', async ({ page }) => {
     const c = camposReferencias(page);
     await preencherObrigatorios(page, { condicoes: `E2E LTCAT ${sufixoUnico()}` });
 
@@ -287,7 +310,7 @@ test.describe('Segurança - LTCAT - Cadastro - Referências', () => {
     });
   }
 
-  test('TST911, 912, 915, 940, 942, 960, 962, 971, 991, 993, 999, 1021, 1022 - Modelo, vigência, opções do laudo e expostos salvos permanecem ao recarregar e a edição também é gravada', async ({ page }) => {
+  test('TST911, 912, 915, 942, 960, 962, 971, 991, 993, 999, 1021, 1022 - Modelo, vigência, opções do laudo e expostos salvos permanecem ao recarregar e a edição também é gravada', async ({ page }) => {
     const c = camposReferencias(page);
     const mulheres = page.getByRole('textbox', { name: /^Expostos - Mulheres/ });
     const homens = page.getByRole('textbox', { name: /^Expostos - Homens/ });
@@ -298,9 +321,9 @@ test.describe('Segurança - LTCAT - Cadastro - Referências', () => {
       await preencherObrigatorios(page, { condicoes: `E2E LTCAT ${sufixoUnico()}` });
       await substituirOpcao(page, c.modeloDocumento, MASSA.modelosDaRegiao[0]);
       for (const opcao of OPCOES_DO_LAUDO) await alternarOpcaoDoLaudo(page, opcao, true);
-      await mulheres.fill('3');
-      // 10 dígitos é o limite da EF; a API já recusou esse valor (erro 400)
-      await homens.fill('9999999999');
+      // 10 dígitos é o limite da EF
+      await mulheres.fill('9999999999');
+      await homens.fill('3');
       await pcds.fill('1');
       await total.fill('25');
       await salvarLtcat(page);
@@ -312,8 +335,8 @@ test.describe('Segurança - LTCAT - Cadastro - Referências', () => {
       await expect(c.vigenciaInicio).toHaveValue(LTCAT_MINIMO.vigencia.inicio);
       await expect(c.vigenciaFim).toHaveValue(LTCAT_MINIMO.vigencia.fim);
       for (const opcao of OPCOES_DO_LAUDO) await expect(opcaoDoLaudo(page, opcao)).toBeChecked();
-      await expect(mulheres).toHaveValue('3');
-      await expect(homens).toHaveValue('9999999999');
+      await expect(mulheres).toHaveValue('9999999999');
+      await expect(homens).toHaveValue('3');
       await expect(pcds).toHaveValue('1');
       await expect(total).toHaveValue('25');
     });
@@ -325,6 +348,7 @@ test.describe('Segurança - LTCAT - Cadastro - Referências', () => {
       await alternarOpcaoDoLaudo(page, OPCOES_DO_LAUDO[0], false);
       await redigitar(mulheres, '4');
       await redigitar(homens, '');
+      await redigitar(pcds, '20');
       await salvarLtcat(page);
 
       await page.reload();
@@ -334,7 +358,7 @@ test.describe('Segurança - LTCAT - Cadastro - Referências', () => {
       await expect(opcaoDoLaudo(page, OPCOES_DO_LAUDO[1])).toBeChecked();
       await expect(mulheres).toHaveValue('4');
       await expect(homens).toHaveValue('');
-      await expect(pcds).toHaveValue('1');
+      await expect(pcds).toHaveValue('20');
     });
   });
 
@@ -368,10 +392,10 @@ test.describe('Segurança - LTCAT - Cadastro - Referências', () => {
     });
   });
 
-  test('SEM-ID - Estado inicial do cadastro novo: campos em branco, opções desmarcadas e histórico bloqueado', async ({ page }) => {
+  test('TST647, 649, 799, 871, 913, 916, 918, 945, 976, 1009 - Estado inicial do cadastro novo: campos em branco, opções desmarcadas e histórico bloqueado', async ({ page }) => {
     const c = camposReferencias(page);
 
-    for (const campo of [c.art, c.avaliacaoRealizadaEm, c.condicoesOperacionais, c.vigenciaInicio, c.vigenciaFim]) {
+    for (const campo of [c.responsavelTecnico, c.modeloDocumento, c.art, c.avaliacaoRealizadaEm, c.condicoesOperacionais, c.vigenciaInicio, c.vigenciaFim]) {
       await expect(campo).toHaveValue('');
     }
     for (const rotulo of [/^Expostos - Mulheres/, /^Expostos - Homens/, /^Expostos - PCDs/, /^Total de expostos/]) {
@@ -383,10 +407,13 @@ test.describe('Segurança - LTCAT - Cadastro - Referências', () => {
   });
 
   test('SEM-ID - Carregar expostos só funciona com Data base e Hierarquia 1 preenchidas', async ({ page }) => {
-    // O ícone bloqueado só fica cinza (sem aria-disabled nem papel de botão): confere pelo efeito do clique.
-    // Data base sem GHE vigente: liberado, o clique troca o total por 0
+    // O ícone bloqueado só fica cinza (sem aria-disabled nem papel de botão): confere que o clique não pede a contagem
     const topo = cabecalho(page);
     const total = totalDeExpostos(page);
+    const contagens: string[] = [];
+    page.on('request', (pedido) => {
+      if (pedido.url().includes('/count_expostos')) contagens.push(pedido.url());
+    });
     await total.fill('99');
 
     await test.step('Sem Data base e sem Hierarquia 1', async () => {
@@ -410,11 +437,15 @@ test.describe('Segurança - LTCAT - Cadastro - Referências', () => {
       await expect(total).toHaveValue('99');
     });
 
-    await test.step('Com as duas', async () => {
+    await test.step('Com as duas: pede a contagem uma vez só', async () => {
       await topo.dataBase.fill('01/01/1950');
       await topo.dataBase.press('Tab');
+      const pedido = page.waitForRequest(/\/count_expostos/);
       await carregarExpostos(page);
+      await pedido;
       await expect(total).toHaveValue('0');
+      // As requisições saem em ordem: se um clique bloqueado tivesse pedido a contagem, ela teria vindo antes desta
+      expect(contagens).toHaveLength(1);
     });
   });
 
@@ -447,7 +478,7 @@ test.describe('Segurança - LTCAT - Cadastro - Referências', () => {
     await expect(linhasDaEquipe(page)).toHaveText([new RegExp(MASSA.equipe[1])]);
   });
 
-  test('SEM-ID - Incluir histórico de revisões marcado permanece ao salvar e recarregar', async ({ page }) => {
+  test('TST926 - Incluir histórico de revisões marcado permanece ao salvar e recarregar', async ({ page }) => {
     const historico = opcaoDoLaudo(page, HISTORICO_NO_LAUDO);
     const m = modalRevisoes(page);
     await preencherObrigatorios(page, { condicoes: `E2E LTCAT ${sufixoUnico()}` });
@@ -512,12 +543,319 @@ test.describe('Segurança - LTCAT - Cadastro - Referências', () => {
     });
   });
 
+  test('TST658, 665-673, 675 - Responsável técnico: opção com CPF, nome e registro, busca e ordem alfabética', async ({ page }) => {
+    const campo = camposReferencias(page).responsavelTecnico;
+    const { maria } = PROFISSIONAL;
+    await campo.click();
+    await expect(page.getByRole('option').first()).toBeVisible();
+
+    await test.step('Opção "CPF - Nome - Registro" em ordem alfabética de nome', async () => {
+      const opcoes = (await page.getByRole('option').allInnerTexts()).map((o) => o.trim());
+      expect(opcoes).toContain(`${maria.cpf} - ${maria.nome} - ${maria.registro}`);
+      const nomes = opcoes.map((o) => o.split(' - ')[1]);
+      expect(nomes).toEqual([...nomes].sort(porNome));
+    });
+
+    await test.step('Busca por CPF, parte do CPF, nome, parte do nome, caixa diferente e registro', async () => {
+      for (const termo of [maria.cpf, '834.396', maria.nome, 'Alice Testes', 'MARIA ALICE', maria.registro]) {
+        await buscarNaLista(campo, termo);
+        await expect.soft(page.getByRole('option').filter({ hasText: maria.nome }), `termo "${termo}"`).toHaveCount(1);
+      }
+      await buscarNaLista(campo, 'zzzzqq');
+      await expect(page.getByRole('option')).toHaveText([NENHUM_REGISTRO]);
+    });
+  });
+
+  test('TST712, 716-721, 746, 747 - Equipe: busca, ordem por nome e grid só com CPF - Nome', async ({ page }) => {
+    const { maria } = PROFISSIONAL;
+    const membros = modalEquipe(page).getByRole('combobox', { name: /^Membro da equipe/ });
+    await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
+    await membros.click();
+    await expect(page.getByRole('option').first()).toBeVisible();
+
+    await test.step('Opções "CPF - Nome" em ordem alfabética de nome', async () => {
+      const opcoes = (await page.getByRole('option').allInnerTexts()).map((o) => o.trim());
+      for (const opcao of opcoes) expect(opcao).toMatch(/^\d{3}\.\d{3}\.\d{3}-\d{2} - .+/);
+      const nomes = opcoes.map((o) => o.split(' - ')[1]);
+      expect(nomes).toEqual([...nomes].sort(porNome));
+    });
+
+    await test.step('Busca por CPF, parte do CPF, nome, parte do nome e caixa diferente', async () => {
+      for (const termo of [maria.cpf, '834.396', maria.nome, 'Alice Testes', 'MARIA ALICE']) {
+        await buscarNaLista(membros, termo);
+        await expect.soft(page.getByRole('option').filter({ hasText: maria.nome }), `termo "${termo}"`).toHaveCount(1);
+      }
+      await buscarNaLista(membros, 'zzzzqq');
+      await expect(page.getByRole('option')).toHaveText([NENHUM_REGISTRO]);
+    });
+
+    await test.step('No grid aparece só CPF - Nome', async () => {
+      await buscarNaLista(membros, maria.nome);
+      await page.getByRole('option', { name: new RegExp(maria.nome) }).click();
+      await page.keyboard.press('Escape');
+      await modalEquipe(page).getByRole('button', { name: 'Salvar', exact: true }).click();
+      // A linha tem uma célula só, com o texto e a lixeira
+      await expect(linhasDaEquipe(page)).toContainText(`${maria.cpf} - ${maria.nome}`);
+      await expect(linhasDaEquipe(page)).not.toContainText(maria.registro);
+    });
+  });
+
+  test('TST683, 684 - Limpar o responsável, escolher outro e salvar grava só o último', async ({ page }) => {
+    const campo = camposReferencias(page).responsavelTecnico;
+    const { ataide, maria } = PROFISSIONAL;
+    await preencherObrigatorios(page, { condicoes: `E2E LTCAT ${sufixoUnico()}` });
+    await substituirOpcao(page, campo, new RegExp(ataide.nome));
+
+    await substituirOpcao(page, campo, new RegExp(maria.nome));
+    await salvarLtcat(page);
+    await page.reload();
+
+    await expect(campo).toHaveValue(new RegExp(maria.nome));
+    await expect(campo).not.toHaveValue(new RegExp(ataide.nome));
+  });
+
+  test('TST775-777, 780, 783, 796, 819, 826-829, 850, 855, 856, 858, 861, 863, 882 - Limites de ART, Avaliação e Condições ao digitar, colar e salvar', async ({ page }) => {
+    const c = camposReferencias(page);
+    const campos = [
+      { nome: 'ART', campo: c.art, valor: NO_LIMITE.art },
+      { nome: 'Avaliação', campo: c.avaliacaoRealizadaEm, valor: NO_LIMITE.avaliacao },
+      { nome: 'Condições operacionais', campo: c.condicoesOperacionais, valor: NO_LIMITE.condicoes },
+    ];
+    await preencherObrigatorios(page, { condicoes: `E2E LTCAT ${sufixoUnico()}` });
+
+    for (const { nome, campo, valor } of campos) {
+      await test.step(`${nome}: digitar ou colar 1 caractere a mais não passa de ${valor.length}`, async () => {
+        await campo.fill(valor);
+        await campo.press('End');
+        await page.keyboard.type('X');
+        await expect(campo).toHaveValue(valor);
+        await campo.fill('');
+        await campo.click();
+        await page.keyboard.insertText(`${valor}X`);
+        await expect(campo).toHaveValue(valor);
+      });
+    }
+
+    await test.step('Salvar no limite e recarregar mantém os textos', async () => {
+      await salvarLtcat(page);
+      await page.reload();
+      for (const { campo, valor } of campos) await expect(campo).toHaveValue(valor);
+    });
+
+    await test.step('Limpar a ART, salvar e recarregar deixa vazia', async () => {
+      await c.art.fill('');
+      await salvarLtcat(page);
+      await page.reload();
+      await expect(c.art).toHaveValue('');
+    });
+  });
+
+  test('TST854 - Condições operacionais só com espaços bloqueia como obrigatório', async ({ page }) => {
+    await preencherObrigatorios(page, { condicoes: '     ' });
+    await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+
+    await expect(page.getByText(MSG_CAMPOS_OBRIGATORIOS)).toBeVisible();
+    await expect(page).not.toHaveURL(/idkey=/);
+  });
+
+  test('TST947-955, 979-986, 1011-1019, 1023 - Expostos aceitam só números, zero salva e PCDs apagado fica vazio', async ({ page }) => {
+    const campos = ['Mulheres', 'Homens', 'PCDs'].map((nome) => ({ nome, campo: page.getByRole('textbox', { name: new RegExp(`^Expostos - ${nome}`) }) }));
+    const pcds = campos[2].campo;
+
+    for (const { nome, campo } of campos) {
+      await test.step(`${nome}: letras, símbolos, negativo, decimal e 11 dígitos`, async () => {
+        for (const entrada of ['abc', '@#$%', '-5', '1.5', '1,5', '12345678901']) {
+          await redigitar(campo, entrada);
+          await expect.soft(campo, `entrada "${entrada}"`).toHaveValue(/^\d{0,10}$/);
+        }
+      });
+    }
+
+    await test.step('Zero salva e continua 0 ao recarregar', async () => {
+      await preencherObrigatorios(page, { condicoes: `E2E LTCAT ${sufixoUnico()}` });
+      for (const { campo } of campos) await redigitar(campo, '0');
+      await salvarLtcat(page);
+      await page.reload();
+      for (const { campo } of campos) await expect(campo).toHaveValue('0');
+    });
+
+    await test.step('Apagar o PCDs salvo, salvar e recarregar deixa vazio', async () => {
+      await redigitar(pcds, '');
+      await salvarLtcat(page);
+      await page.reload();
+      await expect(pcds).toHaveValue('');
+    });
+  });
+
+  test('TST706, 726, 758, 759 - Modal de equipe: desmarcar, fechar sem salvar e excluir até esvaziar', async ({ page }) => {
+    const [primeiro, segundo, terceiro] = MASSA.equipe;
+    const membros = modalEquipe(page).getByRole('combobox', { name: /^Membro da equipe/ });
+
+    await test.step('Desmarcar um dos dois membros grava só o outro', async () => {
+      await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
+      await marcarMembros(page, [primeiro, segundo]);
+      await marcarMembros(page, [primeiro]);
+      await modalEquipe(page).getByRole('button', { name: 'Salvar', exact: true }).click();
+      await expect(linhasDaEquipe(page)).toHaveText([new RegExp(segundo)]);
+    });
+
+    await test.step('Fechar sem salvar não grava e a modal reabre limpa', async () => {
+      await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
+      await marcarMembros(page, [terceiro]);
+      await fecharModalEquipe(page);
+      await expect(linhasDaEquipe(page)).toHaveText([new RegExp(segundo)]);
+      await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
+      await expect(membros).toHaveValue('');
+      await fecharModalEquipe(page);
+    });
+
+    await test.step('Excluir o último e depois o único deixa o grid vazio', async () => {
+      await adicionarMembros(page, [terceiro]);
+      await expect(linhasDaEquipe(page)).toHaveCount(2);
+      await excluirMembro(page, terceiro, 'Excluir');
+      await excluirMembro(page, segundo, 'Excluir');
+      await expect(linhasDaEquipe(page)).toHaveCount(0);
+      await expect(page.getByRole('tabpanel', { name: 'Referências' }).getByText('Sem registros para listar.')).toBeVisible();
+    });
+  });
+
+  test('TST789, 790, 876, 935, 965, 1000, 1039 - Alterações não salvas sobrevivem à troca de aba e Sair sem salvar descarta', async ({ page }) => {
+    const c = camposReferencias(page);
+    const mulheres = page.getByRole('textbox', { name: /^Expostos - Mulheres/ });
+    await preencherObrigatorios(page, { condicoes: `E2E LTCAT ${sufixoUnico()}` });
+    await c.art.fill('ART-ORIGINAL');
+    await mulheres.fill('5');
+    await salvarLtcat(page);
+    const endereco = page.url();
+
+    await test.step('Altera, troca de aba e volta: os valores continuam', async () => {
+      await c.art.fill('ART-ALTERADA');
+      await redigitar(mulheres, '7');
+      await page.getByRole('tab', { name: 'Configurações', exact: true }).click();
+      await page.getByRole('tab', { name: 'Referências', exact: true }).click();
+      await expect(c.art).toHaveValue('ART-ALTERADA');
+      await expect(mulheres).toHaveValue('7');
+    });
+
+    await test.step('Voltar pergunta e Sair sem salvar descarta', async () => {
+      await page.getByRole('button', { name: 'Voltar', exact: true }).click();
+      await expect(page.getByText(MSG_SAIR, { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Sair sem salvar', exact: true }).click();
+      await expect(page).not.toHaveURL(/cadastro/);
+
+      await page.goto(endereco);
+      await expect(c.art).toHaveValue('ART-ORIGINAL');
+      await expect(mulheres).toHaveValue('5');
+    });
+  });
+
+  test('TST877, 1030 - Duplicar copia Referências e deixa em branco hierarquias, GHE, data base, vigência e histórico', async ({ page }) => {
+    const c = camposReferencias(page);
+    const topo = cabecalho(page);
+    const expostos = ['Mulheres', 'Homens', 'PCDs'].map((nome) => page.getByRole('textbox', { name: new RegExp(`^Expostos - ${nome}`) }));
+    const condicoes = `E2E LTCAT ${sufixoUnico()}`;
+
+    await test.step('Salva um LTCAT completo, com revisão', async () => {
+      await preencherObrigatorios(page, { condicoes });
+      await substituirOpcao(page, c.responsavelTecnico, new RegExp(PROFISSIONAL.ataide.nome));
+      await adicionarMembros(page, MASSA.equipe.slice(0, 2));
+      await c.art.fill('ART-DUPLICAR');
+      await substituirOpcao(page, c.modeloDocumento, MASSA.modelosDaRegiao[0]);
+      await alternarOpcaoDoLaudo(page, OPCOES_DO_LAUDO[0], true);
+      for (const [i, campo] of expostos.entries()) await campo.fill(String(i + 1));
+      await abrirRevisoes(page);
+      await adicionarRevisao(page, { versao: '1', motivo: 'Motivo E2E' });
+      await modalRevisoes(page).salvar.click();
+      await alternarOpcaoDoLaudo(page, HISTORICO_NO_LAUDO, true);
+      await salvarLtcat(page);
+    });
+
+    await page.getByRole('button', { name: 'Duplicar', exact: true }).click();
+    await responderConfirmacao(page, MSG_DUPLICAR, 'Sim');
+
+    await test.step('Copia responsável, equipe, textos, modelo, opções e expostos', async () => {
+      await expect(c.responsavelTecnico).toHaveValue(new RegExp(PROFISSIONAL.ataide.nome));
+      await expect(linhasDaEquipe(page)).toHaveText([new RegExp(MASSA.equipe[0]), new RegExp(MASSA.equipe[1])]);
+      await expect(c.art).toHaveValue('ART-DUPLICAR');
+      await expect(c.avaliacaoRealizadaEm).toHaveValue(LTCAT_MINIMO.avaliacao);
+      await expect(c.condicoesOperacionais).toHaveValue(condicoes);
+      await expect(c.modeloDocumento).toHaveValue(MASSA.modelosDaRegiao[0]);
+      await expect(opcaoDoLaudo(page, OPCOES_DO_LAUDO[0])).toBeChecked();
+      for (const [i, campo] of expostos.entries()) await expect(campo).toHaveValue(String(i + 1));
+    });
+
+    await test.step('Deixa em branco hierarquias, GHE, data base, vigência e histórico', async () => {
+      for (const campo of [topo.regiao, topo.unidade, topo.setor, topo.ghe, topo.dataBase, c.vigenciaInicio, c.vigenciaFim]) {
+        await expect.soft(campo).toHaveValue('');
+      }
+      await expect(opcaoDoLaudo(page, HISTORICO_NO_LAUDO)).not.toBeChecked();
+      await expect(opcaoDoLaudo(page, HISTORICO_NO_LAUDO)).toBeDisabled();
+    });
+  });
+
+  test('TST892, 893, 896, 897 - Modelo de documento: código e descrição, busca pelos dois e ordem pelo código', async ({ page }) => {
+    const modelo = camposReferencias(page).modeloDocumento;
+    const [comCodigoNumerico] = MASSA.modelosDaRegiao;
+    await escolherOpcao(page, cabecalho(page).regiao, MASSA.regiao);
+    await modelo.click();
+    await expect(page.getByRole('option', { name: comCodigoNumerico })).toBeVisible();
+
+    await test.step('Opções "código - descrição" em ordem do código', async () => {
+      const opcoes = (await page.getByRole('option').allInnerTexts()).map((o) => o.trim());
+      for (const opcao of opcoes) expect(opcao).toMatch(/^.+ - .+$/);
+      const codigos = opcoes.map((o) => o.split(' - ')[0]);
+      // Ordem textual do código: "0006" antes de "0teste fa" e de "1233" (não é numérica)
+      expect(codigos).toEqual([...codigos].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
+    });
+
+    await test.step('Busca pelo código e pela descrição', async () => {
+      const [codigo, descricao] = comCodigoNumerico.split(' - ');
+      for (const termo of [codigo, descricao]) {
+        await buscarNaLista(modelo, termo);
+        await expect.soft(page.getByRole('option', { name: comCodigoNumerico }), `termo "${termo}"`).toBeVisible();
+      }
+    });
+  });
+
+  test('TST880, 1033 - Salvar o mesmo LTCAT em duas páginas avisa a segunda e mantém o primeiro valor', async ({ page }) => {
+    const c = camposReferencias(page);
+    const condicoes = `E2E LTCAT ${sufixoUnico()}`;
+    await preencherObrigatorios(page, { condicoes });
+    await salvarLtcat(page);
+
+    const segunda = await page.context().newPage();
+    await segunda.goto(page.url());
+    const c2 = camposReferencias(segunda);
+    await expect(c2.condicoesOperacionais).toHaveValue(condicoes);
+
+    await c.art.fill('ART-PRIMEIRA');
+    await salvarLtcat(page);
+
+    await c2.art.fill('ART-SEGUNDA');
+    await segunda.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await expect(segunda.getByText(MSG_CONCORRENCIA, { exact: true })).toBeVisible();
+
+    await page.reload();
+    await expect(c.art).toHaveValue('ART-PRIMEIRA');
+    await segunda.close();
+  });
+
   // Massa: Unidade só com 3 GHEs com risco: A (10 expostos) e C (15) vigentes na data base, B (5) fora da vigência
   test.fixme('SEM-ID - Carregar expostos soma só os GHEs vigentes na data base (10 + 15 = 25)', async () => {});
   // Massa: a mesma Unidade com mais um GHE vigente e sem risco
   test.fixme('SEM-ID - Carregar expostos só conta GHE sem risco com Incluir GHEs sem riscos marcado', async () => {});
   test.fixme('SEM-ID - Carregar expostos com GHE selecionado no LTCAT conta só o selecionado', async () => {});
 });
+
+function porNome(a: string, b: string) {
+  return a.localeCompare(b, 'pt-BR', { sensitivity: 'base' });
+}
+
+/** Limpa o texto e digita como o usuário (o autocomplete filtra a cada tecla) */
+async function buscarNaLista(combo: Locator, termo: string) {
+  await combo.fill('');
+  await combo.pressSequentially(termo);
+}
 
 function modalEquipe(page: Page) {
   return page.getByRole('dialog').filter({ hasText: 'Adicionar equipe' });

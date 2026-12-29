@@ -86,6 +86,19 @@ Use `apollus/tests/modulos/cadastro/pessoa.spec.ts` como modelo.
 - Separe os blocos da tela (abas, seções, salvar, conferir) com `test.step('...')`, porque aparecem no relatório e no trace.
 - Cada teste é independente: cria os próprios dados e não depende da ordem nem de outro teste.
 - Código reaproveitável de um app vai em `apollus/support/`. O que serve a todos os apps vai em `shared/`. Só extraia um helper quando houver um segundo uso real.
+- Antes de criar um helper, procure em `support/` e nos outros specs se a ação já existe.
+- Usado em um spec: fica nele. Em outra aba da mesma tela: `support/<modulo>/<tela>.ts`. Em outra tela com o mesmo componente: `support/componentes/`.
+- Compartilhe ações, não testes: cada tela tem o próprio spec, com a EF e os IDs dela.
+
+**Teste limpo**
+- Um conceito por teste: cada teste prova uma regra de negócio. Vários `expect` são aceitos se provam a mesma regra.
+- O título diz a regra. Se precisar de "e" para ligar duas ações, avalie dividir em dois testes.
+- Siga a ordem: preparar os dados, agir, conferir. Evite repetir esse ciclo no mesmo teste.
+- `test.step` organiza as etapas de um fluxo; não serve para juntar testes diferentes.
+- Passou de 40 linhas: revise. Só divida se houver mais de um conceito.
+- O teste conta o que acontece; seletores e detalhes técnicos ficam nos helpers.
+- O nome do helper conta a ação inteira (`excluirAnexo`). Não crie helper que só renomeia um clique.
+- Ao dividir um teste, mantenha cada ID TST no teste que o prova. Não remova cobertura.
 
 **Seletores (em ordem de preferência)**
 1. `page.getByRole(papel, { name: 'Texto', exact: true })`: `textbox`, `button`, `tab`, `combobox`, `option`, `row`, `dialog`, `checkbox`…
@@ -138,5 +151,7 @@ Use `apollus/tests/modulos/cadastro/pessoa.spec.ts` como modelo.
 - [ ] O teste novo ou alterado passa: `npm run apollus:test -- <arquivo>`. Para teste novo, rode também com `--repeat-each=3` para detectar instabilidade.
 - [ ] Nenhum `waitForTimeout` solto, seletor CSS ou credencial no código.
 - [ ] Dados criados com prefixo `E2E` + `sufixoUnico()`.
+- [ ] Cada teste prova um conceito, e o título diz qual.
+- [ ] Nenhum helper duplicado de `support/` ou de outro spec.
 - [ ] README atualizado se mudou estrutura, comando ou variável de ambiente.
 - [ ] Se não deu para rodar o teste (sem `.env`, ambiente fora do ar), diga isso claramente em vez de afirmar que funciona.

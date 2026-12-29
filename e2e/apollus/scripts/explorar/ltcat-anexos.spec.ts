@@ -1,0 +1,56 @@
+// Fora de tests/: não roda na suíte. Exploração da aba Anexos (papéis, nomes, requisições de upload/download)
+import { test } from '@playwright/test';
+import { abrirNovoLtcat, preencherObrigatorios } from '../../support/seguranca/programas-laudos/ltcat';
+
+const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n');
+
+test('exploração anexos', async ({ page }) => {
+  test.setTimeout(240_000);
+  const pedidos: string[] = [];
+  page.on('request', (r) => { if (['xhr', 'fetch'].includes(r.resourceType())) pedidos.push(`${r.method()} ${r.url()}`); });
+  await abrirNovoLtcat({ page });
+  await preencherObrigatorios(page, { condicoes: 'Condições E2E' });
+  console.log('ABAS:', await page.getByRole('tablist').first().ariaSnapshot());
+  await page.getByRole('tab', { name: 'Anexos', exact: true }).click();
+  const aba = page.getByRole('tabpanel', { name: 'Anexos' });
+  console.log('ABA VAZIA:\n', await aba.ariaSnapshot());
+  await aba.getByRole('button', { name: /Adicionar anexo/ }).click();
+  const modal = page.getByRole('dialog');
+  await modal.getByRole('button', { name: 'Fechar', exact: true }).waitFor();
+  console.log('MODAL:\n', await modal.ariaSnapshot());
+  pedidos.length = 0;
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), modal.getByText('Arraste e solte o arquivo aqui ou clique para pesquisar').click()]);
+  console.log('multiple:', chooser.isMultiple());
+  await chooser.setFiles({ name: 'e2e-anexo.pdf', mimeType: 'application/pdf', buffer: PDF });
+  await page.waitForTimeout(4000);
+  console.log('PEDIDOS upload:', JSON.stringify(pedidos));
+  console.log('MODAL COM ARQUIVO:\n', await modal.ariaSnapshot());
+  await modal.getByRole('textbox', { name: 'Descrição/título' }).fill('Anexo E2E 1');
+  await modal.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await page.waitForTimeout(2000);
+  console.log('ABA COM 1:\n', await aba.ariaSnapshot());
+  await aba.getByRole('button', { name: /Adicionar anexo/ }).click();
+  const [c2] = await Promise.all([page.waitForEvent('filechooser'), modal.getByText('Arraste e solte o arquivo aqui ou clique para pesquisar').click()]);
+  await c2.setFiles({ name: 'e2e-anexo.pdf', mimeType: 'application/pdf', buffer: PDF });
+  await page.waitForTimeout(4000);
+  await modal.getByRole('textbox', { name: 'Descrição/título' }).fill('Anexo E2E 2');
+  await modal.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await page.waitForTimeout(2000);
+  pedidos.length = 0;
+  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await page.waitForTimeout(4000);
+  console.log('URL:', page.url());
+  console.log('PEDIDOS salvar:', JSON.stringify(pedidos.filter((p) => !p.includes('GET'))));
+  await page.reload();
+  await page.getByRole('tab', { name: 'Anexos', exact: true }).click();
+  await page.waitForTimeout(2000);
+  console.log('ABA RECARREGADA:\n', await aba.ariaSnapshot());
+  console.log('HTML linha:', (await aba.getByRole('row').nth(1).innerHTML()).slice(0, 3000));
+  pedidos.length = 0;
+  const dl = page.waitForEvent('download', { timeout: 8000 }).catch(() => null);
+  const popup = page.waitForEvent('popup', { timeout: 8000 }).catch(() => null);
+  await aba.getByText('Anexo E2E 1').locator('xpath=ancestor::tr').getByText(/e2e-anexo/).click();
+  const [d, p] = await Promise.all([dl, popup]);
+  console.log('DOWNLOAD:', d?.suggestedFilename(), '| POPUP:', p?.url(), '| PEDIDOS:', JSON.stringify(pedidos));
+  if (d) console.log('IGUAL:', (await import('fs')).readFileSync((await d.path())!).equals(PDF));
+});
