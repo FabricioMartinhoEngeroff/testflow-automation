@@ -4,16 +4,18 @@ import { sufixoUnico } from '../../../../../../support/dados';
 import { responderConfirmacao } from '../../../../../../support/componentes/confirmacao';
 import {
   abrirNovoLtcat,
+  linhasDoGrid,
   MSG_CAMPOS_OBRIGATORIOS,
+  MSG_SAIR,
+  PERGUNTA_EXCLUIR,
   preencherObrigatorios,
   salvarLtcat,
+  textoDoTooltip,
 } from '../../../../../../support/seguranca/programas-laudos/ltcat';
 
 const TEXTO_FIXO =
   'Adicione, na tabela abaixo, os anexos que deverão constar neste LTCAT. Os anexos serão exibidos na ordem definida abaixo.';
 const AREA_DO_ARQUIVO = 'Arraste e solte o arquivo aqui ou clique para pesquisar';
-const PERGUNTA_EXCLUIR = 'Deseja realmente excluir este item?';
-const MSG_SAIR = 'Existem informações que não foram salvas. Deseja salvá-las antes de sair?';
 const MSG_INCLUIDO = 'Registro incluído com sucesso. Para que a ação seja permanentemente salva, clique no botão “Salvar”.';
 const MSG_EXCLUIDO = 'Registro excluído com sucesso. Para que a alteração seja permanentemente salva, clique no botão “Salvar”.';
 const MSG_ARQUIVO_INVALIDO =
@@ -58,28 +60,13 @@ const campoDescricao = (page: Page) => modalAnexo(page).getByRole('textbox', { n
 const botaoAdicionar = (page: Page) => abaAnexos(page).getByRole('button', { name: /Adicionar anexo$/ });
 const semRegistros = (page: Page) => abaAnexos(page).getByRole('cell', { name: SEM_REGISTROS, exact: true });
 
-function linhasDeAnexo(page: Page) {
-  return abaAnexos(page)
-    .getByRole('row')
-    .filter({ has: page.getByRole('cell') })
-    .filter({ hasNotText: SEM_REGISTROS });
-}
+const linhasDeAnexo = (page: Page) => linhasDoGrid(abaAnexos(page));
 
 const linhaDoAnexo = (page: Page, descricao: string) => linhasDeAnexo(page).filter({ hasText: descricao });
 
 // Os ícones do grid não são botões (mat-icon com aria-hidden): o texto deles é o nome do ícone
 const icone = (linha: Locator, nome: 'download' | 'open_with' | 'info_outline' | 'edit_outline' | 'delete_outline') =>
   linha.getByText(nome, { exact: true });
-
-/** O tooltip do Material não entra na árvore de acessibilidade: o texto dele é a descrição acessível do ícone */
-const textoDoTooltip = (alvo: Locator) =>
-  alvo.evaluate((e) =>
-    (e.getAttribute('aria-describedby') ?? '')
-      .split(' ')
-      .map((id) => document.getElementById(id)?.textContent ?? '')
-      .join(' ')
-      .trim(),
-  );
 
 async function abrirAbaAnexos(page: Page) {
   await page.getByRole('tab', { name: 'Anexos', exact: true }).click();

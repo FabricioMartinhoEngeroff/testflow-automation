@@ -9,9 +9,12 @@ import {
   cabecalho,
   camposReferencias,
   digitarData,
+  linhasDoGrid,
   LTCAT_MINIMO,
   modalRevisoes,
   MSG_CAMPOS_OBRIGATORIOS,
+  MSG_SAIR,
+  PERGUNTA_EXCLUIR,
   preencherObrigatorios,
   salvarLtcat,
   type CampoObrigatorio,
@@ -61,7 +64,6 @@ const PROFISSIONAL = {
   maria: { cpf: '834.396.010-64', nome: 'Maria Alice Testes Valendo Real', registro: 'CRM25636-9' },
 };
 const NENHUM_REGISTRO = 'Nenhum registro encontrado.';
-const MSG_SAIR = 'Existem informações que não foram salvas. Deseja salvá-las antes de sair?';
 const MSG_DUPLICAR = 'Você deseja criar um novo LTCAT duplicando os dados deste cadastro?';
 const MSG_CONCORRENCIA = 'Os dados foram atualizados por outro usuário. Favor visualizar novamente o registro.';
 // Valores no limite de cada campo, com acento, caractere especial e (em Condições) quebra de linha
@@ -382,7 +384,7 @@ test.describe('Segurança - LTCAT - Cadastro - Referências', () => {
     await test.step('Sem revisão, a opção volta desmarcada e bloqueada', async () => {
       await abrirRevisoes(page);
       await m.linhas.getByRole('button').filter({ hasText: 'delete_outline' }).click();
-      await responderConfirmacao(page, 'Deseja realmente excluir este item?', 'Excluir');
+      await responderConfirmacao(page, PERGUNTA_EXCLUIR, 'Excluir');
       await expect(m.linhas).toHaveCount(0);
       await m.salvar.click();
       await expect(m.modal).toBeHidden();
@@ -862,9 +864,7 @@ function modalEquipe(page: Page) {
 }
 
 function linhasDaEquipe(page: Page) {
-  return page.getByRole('tabpanel', { name: 'Referências' }).getByRole('table').getByRole('row')
-    .filter({ has: page.getByRole('cell') })
-    .filter({ hasNotText: 'Sem registros para listar.' });
+  return linhasDoGrid(page.getByRole('tabpanel', { name: 'Referências' }).getByRole('table'));
 }
 
 function opcaoDoLaudo(page: Page, opcao: string) {
@@ -923,5 +923,5 @@ async function fecharModalEquipe(page: Page) {
 async function excluirMembro(page: Page, nome: string, resposta: 'Excluir' | 'Fechar') {
   // A lixeira é o único botão da linha
   await linhasDaEquipe(page).filter({ hasText: nome }).getByRole('button').click();
-  await responderConfirmacao(page, 'Deseja realmente excluir este item?', resposta);
+  await responderConfirmacao(page, PERGUNTA_EXCLUIR, resposta);
 }

@@ -12,6 +12,8 @@ import {
   LTCAT_MINIMO,
   modalRevisoes,
   MSG_CAMPOS_OBRIGATORIOS,
+  MSG_SAIR,
+  PERGUNTA_EXCLUIR,
   preencherObrigatorios,
   salvarLtcat,
 } from '../../../../../../support/seguranca/programas-laudos/ltcat';
@@ -27,8 +29,8 @@ const MASSA = {
 const MSG = {
   edicaoEmAndamento: 'Para prosseguir é necessário Salvar/Cancelar a edição em andamento.',
   dataAnterior: 'A data não pode ser anterior à data atual.',
-  excluir: 'Deseja realmente excluir este item?',
-  sairSemSalvar: 'Existem informações que não foram salvas. Deseja salvá-las antes de sair?',
+  excluir: PERGUNTA_EXCLUIR,
+  sairSemSalvar: MSG_SAIR,
 };
 
 const ANO_QUE_VEM = `01/01/${new Date().getFullYear() + 1}`;

@@ -11,6 +11,9 @@ export const LTCAT_MINIMO = {
 const RESPONSAVEL_DA_REVISAO = /Ataíde Soares Pina/;
 
 export const MSG_CAMPOS_OBRIGATORIOS = 'Existem um ou mais campos obrigatórios que não foram preenchidos.';
+export const PERGUNTA_EXCLUIR = 'Deseja realmente excluir este item?';
+export const MSG_SAIR = 'Existem informações que não foram salvas. Deseja salvá-las antes de sair?';
+const SEM_REGISTROS = 'Sem registros para listar.';
 
 export type CampoObrigatorio =
   | 'Responsável técnico'
@@ -18,6 +21,22 @@ export type CampoObrigatorio =
   | 'Vigência do laudo'
   | 'Avaliação realizada em'
   | 'Condições operacionais';
+
+/** Linhas de dados de um grid do cadastro: o grid vazio tem uma linha só com "Sem registros para listar." */
+export function linhasDoGrid(area: Locator) {
+  return area.getByRole('row').filter({ has: area.page().getByRole('cell') }).filter({ hasNotText: SEM_REGISTROS });
+}
+
+/** O tooltip do Material não entra na árvore de acessibilidade: o texto dele é a descrição acessível do elemento */
+export function textoDoTooltip(alvo: Locator) {
+  return alvo.evaluate((e) =>
+    (e.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent ?? '')
+      .join(' ')
+      .trim(),
+  );
+}
 
 export async function abrirNovoLtcat({ page }: { page: Page }) {
   await page.goto('seguranca/programas-laudos/ltcat/cadastro');
@@ -100,10 +119,7 @@ export function modalRevisoes(page: Page) {
     cancelarEdicao: modal.getByRole('button').filter({ hasText: /^\s*(close|clear)\s*$/ }).last(),
     salvar: modal.getByRole('button', { name: 'Salvar', exact: true }),
     fechar: modal.getByRole('button', { name: 'Fechar', exact: true }),
-    linhas: modal
-      .getByRole('row')
-      .filter({ has: page.getByRole('cell') })
-      .filter({ hasNotText: 'Sem registros para listar.' }),
+    linhas: linhasDoGrid(modal),
   };
 }
 
